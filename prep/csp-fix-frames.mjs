@@ -33,5 +33,5 @@ async function run(tag,url){
   await ev("document.getElementById('fz-title-screen').classList.add('hidden'); FZ.ui.openClues()"); await sleep(700); await shot('clues'); out.clues=await ev(PROBE);
   close(); return out; }
 const before=await run('before','file:///tmp/tb/index.html');
-const after =await run('after','file:///downloads/gen29/index.html');
+const after =await run('after','file:///tmp/deploy/index.html');
 console.log(JSON.stringify({before,after},null,1));

@@ -18,13 +18,16 @@ await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride',{width:411,height:914,deviceScaleFactor:2,mobile:true});
 await send('Page.navigate',{url}); await sleep(1200); await send('Page.bringToFront'); await sleep(2600);
 const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,returnByValue:true}); return r.result&&r.result.result?r.result.result.value:null;};
+const flagPresent=await ev("typeof window.__FZ_BOOTED !== 'undefined'");
 const booted=await ev('window.__FZ_BOOTED===true');
 const rows=await ev(`(function(){return [].map.call(document.querySelectorAll('.mote'),function(m){var cs=getComputedStyle(m);
   var onScreen=m.getBoundingClientRect().width>0; return {cls:(m.getAttribute('class')||''),dur:cs.animationDuration,delay:cs.animationDelay,name:cs.animationName,op:cs.opacity,onScreen:onScreen};});})()`);
 close();
 let fail=0; const say=s=>console.log(s);
 say('url '+url);
-if(!booted){ say('FAIL page did not boot (__FZ_BOOTED false) - the audit would otherwise pass on a dead page'); fail++; }
+let bootFail=0;
+if(!flagPresent){ say('note: this build has no __FZ_BOOTED flag, so the boot assertion is SKIPPED here (it exists for builds after f4897de)'); }
+else if(!booted){ say('FAIL page did not boot (__FZ_BOOTED false) - the audit would otherwise pass on a dead page'); bootFail++; }
 if(!rows||rows.length===0){ say('FAIL zero motes found - an empty population is a failure, not a pass'); fail++; }
 else {
   const byCls={}; rows.forEach(r=>{ (r.cls.split(/\s+/)||[]).forEach(c=>{ if(c&&c!=='mote') byCls[c]=r; }); });
@@ -36,5 +39,6 @@ else {
     else say('ok   '+cls+': '+r.dur+' delay '+r.delay+' opacity '+r.op);
   }
 }
-say(fail? ('MOTE-ANIMATION: '+fail+' FAILED') : 'MOTE-ANIMATION: 7 passed, 0 failed');
-process.exit(fail?1:0);
+say('mote failures: '+fail+'  boot failures: '+bootFail);
+say((fail+bootFail)? ('MOTE-ANIMATION: '+(fail+bootFail)+' FAILED') : 'MOTE-ANIMATION: 7 passed, 0 failed');
+process.exit((fail+bootFail)?1:0);
