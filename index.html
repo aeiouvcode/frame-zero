@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sGZ4R5Pmo1a9H6gFTLdb0yQPtJp63lSbtpvpC6MfMgQ='; style-src 'sha256-eZ+z3p2auuHQjTJR1N3I+OI8ihieDiSe3XoYppVs2jk='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LB2t6AvUJkNkHfGRfPK/PplN0U79AzdhiWO3kfsFcZU='; style-src 'sha256-eZ+z3p2auuHQjTJR1N3I+OI8ihieDiSe3XoYppVs2jk='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -2182,7 +2182,7 @@ FZ.engine = (function () {
   /* ============ STORY ENGINE ============ */
   const Engine = {
     scenes: {}, order: [], currentScene: null, beatIdx: -1,
-    playing: false, skipBeat: -999, paused: false, advanceLock: false, playToken: 0,
+    playing: false, skipBeat: -999, startBeat: 0, paused: false, advanceLock: false, playToken: 0,
     tapResolve: null, waitResolve: null, sceneAbort: null,
 
     register(scene) { this.scenes[scene.id] = scene; this.order.push(scene.id); },
@@ -2261,6 +2261,19 @@ FZ.engine = (function () {
       if (this.paused) return;
       FZ.audio.start();
       const sceneAt = this.currentScene && this.currentScene.id, beatAt = this.beatIdx;
+      // THE OPENING CUT. Chapter one opens on a timed sequence that plays itself for about thirteen seconds, and a press
+      // inside it bought about 1.9 seconds - below the threshold at which a reader can tell they caused anything, on a
+      // page that changes by itself every two seconds. A press here now ends the opening: it cuts to the scene that asks
+      // the reader to act and starts it at the beat before that ask, so the reader arrives at the thing that needs them.
+      // A reader who does not press still gets the opening exactly as designed.
+      const sid = this.currentScene && this.currentScene.id;
+      if (sid === 'ch1_s1' || sid === 'ch1_s2') {
+        const target = this.scenes['ch1_s3'];
+        this.startBeat = (target && typeof target.askAt === 'number') ? Math.max(0, target.askAt - 1) : 0;
+        this.skipBeat = -999;
+        this.goto('ch1_s3');
+        return;
+      }
       if (this.tapResolve) { const r = this.tapResolve; this.tapResolve = null; r(); return; }
       // A press must reach the next beat whatever the engine is doing at that moment. skipAll used to be a
       // boolean cleared after 60 ms, which is shorter than the gap between a panel animation and the wait that
@@ -2309,7 +2322,9 @@ FZ.engine = (function () {
       try {
         if (scene.enter) await scene.enter(ctx);
         if (scene.beats) {
-          for (let i = 0; i < scene.beats.length; i++) {
+          const from = this.startBeat || 0;
+          this.startBeat = 0;
+          for (let i = from; i < scene.beats.length; i++) {
             if (abort.aborted || token !== this.playToken) return;
             this.beatIdx = i;
             this.lastBeatTap = !!(scene.beats[i] && scene.beats[i].t === 'tap');
@@ -3114,7 +3129,7 @@ FZ.ui = (function () {
     if (say) say(TITLE_HOLD_WORDS);
     return TITLE_HOLD_WORDS;
   }
-  S.add({ id:'ch1_s3', ch:1, chapterTitle:CH, next:'ch1_s4', beats:[
+  S.add({ id:'ch1_s3', askAt:10, ch:1, chapterTitle:CH, next:'ch1_s4', beats:[
     c=>{c.camSnap(500,750,1,0); c.addPanel({id:'titlepage',x:70,y:80,w:860,h:1280,art:B.manuscriptPage(860,1280,{blank:true,title:'FRAME ZERO'}),aria:'A mostly blank manuscript titled FRAME ZERO'});},
     {t:'show',panel:'titlepage',anim:'iris',dur:900},{t:'sfx',name:'pageTurn'},{t:'amb',name:'hum'},
     {t:'cam',x:500,y:360,z:1.45,dur:1100,ease:'out'},
