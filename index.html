@@ -3016,7 +3016,24 @@ FZ.ui = (function () {
      TITLE_HOLD_MS is the one number for both the dwell and the verdict. A threshold that is a constant in the
      timer and a literal in the sentence is two thresholds, and the one that matters is the copy. */
   const TITLE_HOLD_MS = 900;
-  function titleHoldVerdict(heldMs) { return heldMs < TITLE_HOLD_MS ? 'HOLD LONGER' : null; }
+  /* THE COPY IS ITS OWN CONSTANT, AND THE THRESHOLD IS NOT ALLOWED TO DECIDE IT INLINE. The words are the thing
+     the reader meets; the number in the timer is a thing they never see. Both are named, and the harness asserts
+     that what is actually handed to the caption system equals the constant rather than merely that a sentence was
+     produced.
+     WHY ONE STRING AND NOT A SEQUENCE. "hold to open" before the tap and "hold longer" after would be a truer
+     sequence, and it is the wrong call here for one reason: the before-tap instruction already exists in this
+     build and it is not a caption. The zone carries aria-label "Hold the title page to the light" and a breathing
+     hint ring, and the panel already has two narration lines on it. A pre-tap caption would be a third way of
+     saying something the ring is already saying, on a composition that has no room for it. The caption's job is
+     to answer the gesture that just happened, and the answer names the input that would have worked: HOLD LONGER
+     is imperative and actionable, where a verdict on the character (TOO WEAK) reads as a judgement of the story
+     rather than of the press. That distinction is the prototype's own finding and it is why these are the words. */
+  const TITLE_HOLD_WORDS = 'HOLD LONGER';
+  function titleHoldAnswer(heldMs, say) {
+    if (heldMs >= TITLE_HOLD_MS) return null;
+    if (say) say(TITLE_HOLD_WORDS);
+    return TITLE_HOLD_WORDS;
+  }
   S.add({ id:'ch1_s3', ch:1, chapterTitle:CH, next:'ch1_s4', beats:[
     c=>{c.camSnap(500,750,1,0); c.addPanel({id:'titlepage',x:70,y:80,w:860,h:1280,art:B.manuscriptPage(860,1280,{blank:true,title:'FRAME ZERO'}),aria:'A mostly blank manuscript titled FRAME ZERO'});},
     {t:'show',panel:'titlepage',anim:'iris',dur:900},{t:'sfx',name:'pageTurn'},{t:'amb',name:'hum'},
@@ -3034,7 +3051,7 @@ FZ.ui = (function () {
     },onTap:()=>FZ.audio.sfx.paperRustle(),
       /* the release under the hold answers the reader. It does not take the rustle away: the tap keeps the small
          true consequence it always had, and gains the sentence that says what the target wants. */
-      onRelease:(ev,heldMs)=>{const v=titleHoldVerdict(heldMs); if(v) FZ.ui.caption(v);}});},
+      onRelease:(ev,heldMs)=>{titleHoldAnswer(heldMs,FZ.ui.caption);}});},
     {t:'tap'}
   ]});
 
