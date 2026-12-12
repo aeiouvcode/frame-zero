@@ -133,3 +133,43 @@ Keyboard/a11y audit (prep/keyboard-audit.js, 18 checks; mutation-checked: 6 fail
 
 ## Oct 1 night gen 27 (File only; Pages gen 24; private/local only)
 Choice overlay keyboard nav: focus lands on first option on open; Up/Down/Left/Right/Home/End move focus (wrap); choice owns story keys while open (no scene-back under it). Key handler hardened against non-element targets (document/window synthetic events threw TypeError -> host "application error" banner; found by my own test, real keys always target elements). keyboard-audit 26 checks; 13 harness files green. Live preview: focus 01->02->03, wrap, End; no error banner after hardening. Critic 8.5/10. File gen 27 PRIVATE. Residual: no overlay focus trap/return-focus.
+## Dec 13 press-carry mechanism (measured on the transition arrays at 66adfe0)
+Mechanism, stated in the parent's words: A press carries forward past a beat with no wait or tap to the next dwell-bearing step and cuts that step's remaining runtime dwell, which is why summing configured waits failed - the cut does not happen at the configured waits, and the step that gets cut may have no configured wait at all.
+
+Evidence (ch1_s7#1 and ch1_s7#2, rest path): both cut the SAME interval, the dwell of the step the press carried to, 1080 ms in both, to within a millisecond. The cuts differ: 1039 and 1040 ms. What is shared is the interval, not the cut.
+
+The cut step in both rows is the {t:'wait',ms:800} that follows the narr "THE CORRIDOR WAS EMPTY." (23 chars). Readability floor 23 x 46 = 1058 beats the configured 800, so the runtime dwell is floored: measured 1080, settle 22 ms, identical on both rows. A press is therefore cutting a floored wait, and the configured 800 would have predicted the wrong number.
+
+Earlier claim withdrawn (kept here so it is not re-derived): delta predicted as the sum of configured waits between the press beat and the divergence beat held on 3 of 11 and missed by 400-1450 ms in both directions.
+
+## Dec 13 dwell model - the constants are in the source, not fitted
+Cam rows confirm the sentence: the cut is the camera move's runtime dwell = configured dur + 8-13 ms. ch1_s6#5 (1613 against dur 1600) is the row that broke the configured-waits sum and the sentence explains it - it has no configured wait at all, it has a 1600 ms camera move.
+ch1_s7#10 1012 against 1000; ch1_s10#1 708 against 700.
+
+Per-character constants, read from the source rather than fitted (index.html):
+- typewriter, line 2016: 34 ms/char slow, 20 normal, 10 fast.
+- readability floor inside Engine.wait, line 2277: k = 66 reduced, 30 slow, 46 normal, 40 fast; dwell = max(configured, min(chars x k, 4500)).
+Measured narr/say dwell across six rows: 18.5, 19.4, 19.4, 19.7, 20.3, 20.3 ms/char (mean 19.6) - the typewriter constant, not a fitted band.
+The two constants are tuned together, but the tuning holds for two of the three settings, not all three: typing + floor per character is 64 slow, 66 normal, 50 fast. Slow and normal are within 2 ms of each other, so the floor is chosen to keep total reading time constant between those two. Fast is 14-16 ms per character below both, so fast is deliberately a faster read overall, not a constant-total setting. Slow's lower floor than normal (30 vs 46) is therefore not a defect: it compensates slower typing.
+
+Settle 0-22 ms on eight wait rows is poll quantisation, and the shape is not uniform: the tick phase is anchored at the wait's start, so the overshoot is deterministic. Measured dwell = floor(pred) rounded UP to the next 40 ms tick: settle = (40 - pred mod 40) mod 40. Fits 8 of 8 wait rows, residual 1 ms or less on every row (observed 1,1,0,0,0,0,0,0) - 1840->1, 1840->1, 900->20, 900->20, 800->0, 1472->8, 1058->22, 1058->22. Post-hoc fit, not a stated prediction; the test on new rows is settle within 1 ms of that formula. A uniform [0,40) model was the earlier claim and it is wrong - it predicts three of seven samples at 0-1 ms with probability ~0.0002, and the anchored formula predicts them exactly.
+Two timing mechanisms run on the same page, and this is a fact about the engine, not a gap in the model. Wait dwell ends on the anchored 40 ms poll tick and is quantised to it exactly. Camera dwell does not: 1600 predicts 0 and measures +13, 1000 predicts 0 and measures +12, 700 predicts 20 and measures +8, so a camera move ends on an animation frame, with roughly one frame of overshoot. A cut of a camera move therefore carries frame jitter that a cut of a wait does not.
+
+## Dec 13 title-screen CSP fix (f4897de) - frames and the defect that survives
+Captured at 411x914, DPR 2 (822x1828 device px), BEFORE = f4897de^, AFTER = f4897de, same emulation and same state (fresh profile, no save, title screen at boot). Rigs: prep/title-csp-frames.mjs, prep/title-csp-settings-frames.mjs.
+Refusals 11 -> 0. Title screen frames BYTE-IDENTICAL (md5 3819797c40f0a5b6d2f87f0677e01364 both): the fix bought CSP compliance and no visible change on that screen.
+DEFECT, not fixed: seven of the eleven are still inert. .mote-N{animation-duration:11s} is (0,1,0) and loses to #fz-title-art .mote{opacity:0;animation:fz-mote linear infinite} at line 392, which is (1,1,0) and whose shorthand sets duration 0s. Computed animation-duration on the visible title screen is 0s in AFTER, so the mote drift still never happens. Fix by scoping the durations to #fz-title-art .mote-1 or by removing duration from the shorthand.
+Continue button: never visibly broken - BEFORE refuses the attribute but the boot code sets display via CSSOM, which CSP does not block.
+Spacers: not on the title screen. They are in the settings, clues and chapters overlays. Settings pair shows the one real visible difference: spacer 0 -> 26 px, panel top 164 -> 151, 26 px of clear space above CLOSE, frames differ across 1066 device rows. Clues and chapters overlays not yet captured.
+
+## Dec 13 mote fix (this commit) - seven of the eleven refusals were inert
+Fix: the ID-scoped rule at line 410 no longer uses the `animation` shorthand. It sets animation-name / timing-function / iteration-count as longhands, so duration and delay come from .mote-N and are no longer reset to 0s at ID specificity. Pins regenerated by prep/build-pin.js (style pin Qi+EbQl... -> pth49N...). csp-hash-audit 6/6, guards 4/4.
+Measured, 411x914 DPR 2, BEFORE = f4897de, AFTER = this commit:
+- violations 11 -> 0
+- motes: computed duration 0s x7 -> 11/14/12/16/13/10/15 s with delays 0/-4/-7/-2/-9/-5/-11 s, and a mote at opacity 0.62 on the visible title screen (0 before)
+- title frames: BEFORE frame a vs frame b 0 differing pixels (nothing moves). AFTER frame a vs frame b 674 differing px, bbox x 230-646 y 314-685 - the art panel where the motes drift. BEFORE vs AFTER 363 differing px, same bbox.
+- settings overlay: spacer 0 -> 26 px, panel top 164 -> 151
+- chapters overlay: spacer 0 -> 26 px, panel top 237 -> 224 (20.91 pc of pixels differ, the panel shifts up 13 px)
+- clues overlay: spacer 0 -> 0 px in BOTH builds. Not a CSP issue: the clues panel is 1001 px tall against a 914 px viewport, so the column flex has negative free space and the spacer's flex-shrink:1 collapses it. flex-shrink:0 on .fz-gap would hold it if the design wants the gap on an overflowing panel.
+INSTRUMENT: prep/mote-animation-audit.mjs asserts each .mote-N computes to its declared duration and delay, is on screen, and is above opacity 0.01; a zero-mote page fails and a non-booting page fails. It passes 7/7 on this fix and fails 8/8 on f4897de, which is the failure case it exists for. Note: its boot assertion keys on __FZ_BOOTED, which predates f4897de, so that one line is a false failure on older builds only.
+
