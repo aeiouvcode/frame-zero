@@ -52,8 +52,15 @@ T('P1 past the hold the page does not scold', V(HOLD + 1) === null, JSON.stringi
 T('P1 a long hold is silent', V(1500) === null, JSON.stringify(V(1500)));
 
 /* the inversion: the same assertions, applied to an answer that fires at or above the threshold */
-/* the source tests >= ; the inversion flips it to < , so the answer fires AT and ABOVE the threshold instead of below */
-const inverted = buildAnswer(answerSrc.replace('>=', '<'), WORDS);
+/* the source tests >= ; the inversion flips it to < , so the answer fires AT and ABOVE the threshold instead of below.
+   THE MUTANT MUST DIFFER FROM THE ORIGINAL BEFORE ITS RESULT IS TRUSTED. The first version of this line replaced '<'
+   with '>=' inside a function that already used '>=', so the "inverted" build was byte-identical to the real one and
+   the assertion passed for the wrong reason - a silent no-op mutation, the same failure as an override that is
+   accepted and ignored. The guard is two lines and catches every future no-op rather than this one. */
+const invertedSrc = answerSrc.replace('>=', '<');
+T('P2 mutation guard: the inverted source differs from the original', invertedSrc !== answerSrc,
+  'the mutation produced an identical string, so the check below would pass without running');
+const inverted = buildAnswer(invertedSrc, WORDS);
 const VI = (ms) => { const said = []; inverted(ms, t => said.push(t)); return said.length ? said[0] : null; };
 const invSaysShort = VI(HOLD - 1) === 'HOLD LONGER';
 const invSaysLong = VI(1500) === 'HOLD LONGER';
