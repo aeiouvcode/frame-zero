@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JTe3JcZZ6GCDY2cvmwr0oK2JE7EjmBpWfFJsWMCPQMU='; style-src 'sha256-tD4vg2yiNsT9i/v8VnzULUVZpl1/py4zi5k44QtqDfo='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BKULUww1hCuE5Py+sAkvKlub7IzV1RvsBIN6o60cmVk='; style-src 'sha256-dE037J4gUcatzn6LuXsa43x4xJbKUH4oOp4mVSLolP0='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -214,6 +214,20 @@ body {
   transition: border-color 300ms ease;
 }
 .hotzone.hint .hz-ring { border-color: rgba(164,22,26,.55); animation: hz-breathe 2s infinite; }
+/* THESE ELEVEN RULES WERE INLINE style="" ATTRIBUTES AND WERE BEING REFUSED BY style-src, which pins the sheet and
+   allows no inline styles. Refused means not applied: the continue button rendered VISIBLE on the title screen at
+   300x49 because its display:none was dropped, the seven motes all ran at animation-duration 0s so the drift the
+   screen was written to have never happened, and the three spacers collapsed. They live here now, where the sheet
+   the page already hashes can carry them. */
+#fz-continue { display: none; }
+.fz-gap { height: 26px; }
+.mote-1 { animation-duration: 11s; animation-delay: 0s; }
+.mote-2 { animation-duration: 14s; animation-delay: -4s; }
+.mote-3 { animation-duration: 12s; animation-delay: -7s; }
+.mote-4 { animation-duration: 16s; animation-delay: -2s; }
+.mote-5 { animation-duration: 13s; animation-delay: -9s; }
+.mote-6 { animation-duration: 10s; animation-delay: -5s; }
+.mote-7 { animation-duration: 15s; animation-delay: -11s; }
 @keyframes hz-breathe { 0%,100%{opacity:.4} 50%{opacity:1} }
 body.fz-debug .hotzone { outline: 2px solid rgba(0,120,255,.7); }
 
@@ -2464,19 +2478,19 @@ FZ.ui = (function () {
           <line x1="170" y1="212" x2="312" y2="212" stroke="#16130f" stroke-width="5"/>
           <line x1="60" y1="255" x2="340" y2="255" stroke="#a4161a" stroke-width="3"/>
           <circle cx="336" cy="40" r="7" fill="none" stroke="#a4161a" stroke-width="3"/>
-          <circle class="mote" cx="90" cy="270" r="2.2" fill="#16130f" style="animation-duration:11s;animation-delay:0s"/>
-          <circle class="mote" cx="160" cy="285" r="1.6" fill="#16130f" style="animation-duration:14s;animation-delay:-4s"/>
-          <circle class="mote" cx="230" cy="275" r="2.6" fill="#16130f" style="animation-duration:12s;animation-delay:-7s"/>
-          <circle class="mote" cx="300" cy="290" r="1.8" fill="#16130f" style="animation-duration:16s;animation-delay:-2s"/>
-          <circle class="mote" cx="120" cy="280" r="1.4" fill="#a4161a" style="animation-duration:13s;animation-delay:-9s"/>
-          <circle class="mote" cx="270" cy="268" r="1.5" fill="#16130f" style="animation-duration:10s;animation-delay:-5s"/>
-          <circle class="mote" cx="345" cy="282" r="2" fill="#16130f" style="animation-duration:15s;animation-delay:-11s"/>
+          <circle class="mote mote-1" cx="90" cy="270" r="2.2" fill="#16130f"/>
+          <circle class="mote mote-2" cx="160" cy="285" r="1.6" fill="#16130f"/>
+          <circle class="mote mote-3" cx="230" cy="275" r="2.6" fill="#16130f"/>
+          <circle class="mote mote-4" cx="300" cy="290" r="1.8" fill="#16130f"/>
+          <circle class="mote mote-5" cx="120" cy="280" r="1.4" fill="#a4161a"/>
+          <circle class="mote mote-6" cx="270" cy="268" r="1.5" fill="#16130f"/>
+          <circle class="mote mote-7" cx="345" cy="282" r="2" fill="#16130f"/>
         </svg>
         <div id="fz-title-word">FRAME <span class="rz">ZERO</span></div>
         <div id="fz-title-sub">AN INTERACTIVE ANIMATED MANGA</div>
         <div id="fz-title-menu">
           <button class="fz-btn primary" id="fz-begin">BEGIN</button>
-          <button class="fz-btn" id="fz-continue" style="display:none">CONTINUE</button>
+          <button class="fz-btn" id="fz-continue">CONTINUE</button>
           <button class="fz-btn" id="fz-title-chapters">CHAPTERS</button>
           <button class="fz-btn" id="fz-title-settings">SETTINGS</button>
         </div>
@@ -2500,7 +2514,7 @@ FZ.ui = (function () {
           <div class="set-row"><label>Progress</label><div class="seg">
             <button class="fz-btn fz-danger" id="set-wipe">ERASE SAVE</button></div></div>
         </div>
-        <div style="height:26px"></div>
+        <div class="fz-gap"></div>
         <button class="fz-btn" id="fz-settings-close">CLOSE</button>
       </div>
       <div class="fz-overlay hidden" id="fz-ending-overlay" role="dialog" aria-label="Ending">
@@ -2518,13 +2532,13 @@ FZ.ui = (function () {
       <div class="fz-overlay hidden" id="fz-clues-overlay" role="dialog" aria-label="Discovered clues">
         <h2>DISCOVERED CLUES</h2>
         <div class="panel-box" id="fz-clues-list"></div>
-        <div style="height:26px"></div>
+        <div class="fz-gap"></div>
         <button class="fz-btn" id="fz-clues-close">CLOSE</button>
       </div>
       <div class="fz-overlay hidden" id="fz-chapters-overlay" role="dialog" aria-label="Chapters">
         <h2>CHAPTERS</h2>
         <div class="panel-box" id="fz-chapters-list"></div>
-        <div style="height:26px"></div>
+        <div class="fz-gap"></div>
         <button class="fz-btn" id="fz-chapters-close">CLOSE</button>
       </div>`);
 
@@ -2766,7 +2780,8 @@ FZ.ui = (function () {
   function showTitle() {
     const d = FZ.engine.Save.data;
     const has = d.unlockedCh > 1 || d.sceneIdx > 0 || d.ch > 1;
-    U.$('#fz-continue').style.display = has ? '' : 'none';
+    /* 'block' rather than '' : the sheet now hides this button by id, so clearing the inline style would leave it hidden */
+      U.$('#fz-continue').style.display = has ? 'block' : 'none';
     U.$('#fz-title-screen').classList.remove('hidden');
     const endN = Object.keys(d.endings || {}).length;
     const clueN = FZ.engine.Save.clueCount();
