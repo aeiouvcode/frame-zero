@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SdHocqOVDVDWsXPagl4e+m2zObFipc8mZgDeGiAV4u4='; style-src 'sha256-eZ+z3p2auuHQjTJR1N3I+OI8ihieDiSe3XoYppVs2jk='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sGZ4R5Pmo1a9H6gFTLdb0yQPtJp63lSbtpvpC6MfMgQ='; style-src 'sha256-eZ+z3p2auuHQjTJR1N3I+OI8ihieDiSe3XoYppVs2jk='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -1248,7 +1248,7 @@ FZ.art = (function () {
             g += `<ellipse cx="${cx}" cy="${ey}" rx="11" ry="${8 * open}" fill="${INK}"/>`;
             return;
           }
-          g += `<g class="${o.blink === false ? '' : 'eyes-blink'}" style="animation-delay:${(Math.random() * 3).toFixed(1)}s">` +
+          g += `<g class="${o.blink === false ? '' : 'eyes-blink'}">` +
                `<ellipse cx="${cx}" cy="${ey}" rx="10.5" ry="${(8 * Math.max(open, 0.08)).toFixed(1)}" fill="#fff" stroke="${INK}" stroke-width="2.6"/>`;
           if (open > 0.15) {
             const irisR = f.irisSmall ? 2.6 : 4.6;
@@ -1562,7 +1562,7 @@ FZ.bg = (function () {
     // floating panels in the sky
     for (let i = 0; i < (o.floatPanels == null ? 5 : o.floatPanels); i++) {
       const px = w * (0.1 + r() * 0.8), py = h * (0.06 + r() * 0.3), pw = 50 + r() * 80, ph = 40 + r() * 60;
-      s += `<g class="fx-drift" style="animation-delay:${(r() * 4).toFixed(1)}s" transform="rotate(${(r() * 14 - 7).toFixed(1)} ${px} ${py})" opacity="${(0.5 + r() * 0.4).toFixed(2)}">` +
+      s += `<g class="fx-drift" transform="rotate(${(r() * 14 - 7).toFixed(1)} ${px} ${py})" opacity="${(0.5 + r() * 0.4).toFixed(2)}">` +
            `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>` +
            `<rect x="${px + 5}" y="${py + 5}" width="${pw - 10}" height="${ph - 10}" fill="url(#fz-tone-10)"/></g>`;
     }
@@ -1588,7 +1588,7 @@ FZ.bg = (function () {
     // floating fragments
     for (let i = 0; i < (o.fragments == null ? 8 : o.fragments); i++) {
       const px = w * r(), py = h * r(), pw = 40 + r() * 110, ph = 30 + r() * 80;
-      s += `<g class="fx-drift" style="animation-delay:${(r() * 5).toFixed(1)}s" transform="rotate(${(r() * 24 - 12).toFixed(1)} ${px} ${py})" opacity="${(0.25 + r() * 0.5).toFixed(2)}">` +
+      s += `<g class="fx-drift" transform="rotate(${(r() * 24 - 12).toFixed(1)} ${px} ${py})" opacity="${(0.25 + r() * 0.5).toFixed(2)}">` +
            `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
            (r() < 0.5 ? `<rect x="${px + 4}" y="${py + 4}" width="${pw - 8}" height="${ph - 8}" fill="url(#fz-tone-25)"/>` : `<path d="M${px + 6} ${py + ph - 8} L${px + pw / 2} ${py + 8} L${px + pw - 8} ${py + ph / 2}" stroke="${INK}" stroke-width="1.8" fill="none"/>`) +
            `</g>`;
@@ -1893,6 +1893,15 @@ FZ.engine = (function () {
       else if (o.border === 'red') d.classList.add('red-border');
       else if (o.border === 'broken') d.classList.add('broken-border');
       if (o.art) d.innerHTML = U.sanitizeSvg(o.art);
+      /* The art carries its animation-delay offsets as style attributes, and the pinned style-src refuses every one
+         of them, so each blinking eye and drifting speck started in lockstep at delay 0. The offsets are applied
+         here through the animation objects instead, which no style rule governs and nothing can refuse. */
+      d.querySelectorAll('.eyes-blink, .fx-drift').forEach((el) => {
+        const a = el.getAnimations ? el.getAnimations()[0] : null;
+        if (!a) return;
+        const dur = (a.effect && a.effect.getTiming().duration) || 3000;
+        try { a.currentTime = Math.random() * (dur || 3000); } catch (e) { /* animation not started yet */ }
+      });
       const p = { id: o.id, el: d, o };
       if (o.id) this.map[o.id] = p;
       return p;
