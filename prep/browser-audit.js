@@ -5,6 +5,7 @@
 // same green result that let the blank page through.
 const { spawn, execSync } = require('child_process');
 const PORT = 9337, PROF = '/tmp/fz-browser-audit-profile';
+const TARGET = process.argv[2] || null;   /* a path to audit instead of ./index.html, for the failure case */
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
   let pass = 0, fail = 0;
@@ -29,11 +30,15 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const { result: { sessionId: S } } = await send('Target.attachToTarget', { targetId: page.targetId, flatten: true });
   await send('Runtime.enable', {}, S); await send('Log.enable', {}, S); await send('Page.enable', {}, S);
   await send('Emulation.setDeviceMetricsOverride', { width: 411, height: 914, deviceScaleFactor: 2, mobile: true }, S);
-  await send('Page.navigate', { url: 'file://' + process.cwd() + '/index.html' }, S);
+  await send('Page.navigate', { url: 'file://' + (TARGET || (process.cwd() + '/index.html')) }, S);
   await sleep(2500);
   const ev = async (e) => (await send('Runtime.evaluate', { expression: e, returnByValue: true }, S)).result?.result?.value;
   const engine = await ev("typeof (window.FZ && FZ.engine && FZ.engine.Engine)");
   T('B1 the page runs its own script (engine exists)', engine === 'object', 'typeof FZ.engine.Engine is ' + engine);
+  /* THE BOOT FLAG, NOT THE OBJECT. An object existing is not a boot: a page whose later initialisation died still
+     has FZ.engine.Engine defined. This flag is set at the end of the successful boot path. */
+  const booted = await ev("window.__FZ_BOOTED === true");
+  T('B1b the page reports a COMPLETED boot', booted === true, 'window.__FZ_BOOTED is not true - the page did not finish booting');
   const begin = await ev("!!document.querySelector('#fz-begin')");
   T('B2 the begin control exists', begin === true, 'no #fz-begin - the page is a shell');
   /* only a real refusal counts: Chrome logs the harmless "frame-ancestors is ignored in a meta tag" notice at

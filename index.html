@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BKULUww1hCuE5Py+sAkvKlub7IzV1RvsBIN6o60cmVk='; style-src 'sha256-dE037J4gUcatzn6LuXsa43x4xJbKUH4oOp4mVSLolP0='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iQaGtMwRqQTwiVxqSQ7AR8Sxg+8q+8EsQ9oN/CsO4xQ='; style-src 'sha256-dE037J4gUcatzn6LuXsa43x4xJbKUH4oOp4mVSLolP0='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -2543,6 +2543,12 @@ FZ.ui = (function () {
       </div>`);
 
     wire();
+    /* THE BOOT IS A SIGNAL, NOT AN INFERENCE. `typeof FZ.engine.Engine === 'object'` is true as soon as the module
+       is defined, so it passes on a page whose later initialisation died - a partially dead page looks booted to
+       any check that only asks whether the objects exist. This flag is set at the end of the successful path, after
+       the layers are initialised, the save is loaded, the UI is built and the controls are wired, so it cannot be
+       true unless all of that ran. prep/browser-audit.js keys its boot assertion on it. */
+    window.__FZ_BOOTED = true;
   }
 
   function wire() {
