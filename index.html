@@ -3005,6 +3005,18 @@ FZ.ui = (function () {
   ]});
 
   /* S3: title / impossible room drawing ----------------------- */
+  /* WHAT A SHORT PRESS ON THIS TARGET MEANS, written down before the answer was written.
+     The promise is: THE HOLD IS THE ONLY WAY TO THE LIGHT, AND A TAP IS STILL ANSWERED. It is not "hold to
+     continue" - a tap cannot reach the light and is not meant to, because the light is what the hold buys. But a
+     tap is the most likely first contact a reader makes with a breathing ring, so it must not be a dead end: it
+     keeps the paper rustle it always had, and the page now also says to hold longer, in the caption system it
+     already speaks in. Two consequences follow and the harness tests both rather than the mechanism:
+       - a short press must produce the rustle AND the answer, and must NOT produce the light;
+       - a long press must produce the light and must NOT produce the answer.
+     TITLE_HOLD_MS is the one number for both the dwell and the verdict. A threshold that is a constant in the
+     timer and a literal in the sentence is two thresholds, and the one that matters is the copy. */
+  const TITLE_HOLD_MS = 900;
+  function titleHoldVerdict(heldMs) { return heldMs < TITLE_HOLD_MS ? 'HOLD LONGER' : null; }
   S.add({ id:'ch1_s3', ch:1, chapterTitle:CH, next:'ch1_s4', beats:[
     c=>{c.camSnap(500,750,1,0); c.addPanel({id:'titlepage',x:70,y:80,w:860,h:1280,art:B.manuscriptPage(860,1280,{blank:true,title:'FRAME ZERO'}),aria:'A mostly blank manuscript titled FRAME ZERO'});},
     {t:'show',panel:'titlepage',anim:'iris',dur:900},{t:'sfx',name:'pageTurn'},{t:'amb',name:'hum'},
@@ -3013,13 +3025,16 @@ FZ.ui = (function () {
     {t:'wait',ms:1100},{t:'clearDlg'},
     {t:'narr',text:'THE TITLE LOOKED HANDWRITTEN.',x:500,y:1040,w:520},
     {t:'narr',text:'THE INK WAS STILL WET.',x:500,y:1190,w:520,style:'narr red'},
-    c=>{c.hotzone({id:'title-hold',x:270,y:140,w:460,h:230,aria:'Hold the title page to the light',hint:true,holdMs:900,onHold:()=>{
+    c=>{c.hotzone({id:'title-hold',x:270,y:140,w:460,h:230,aria:'Hold the title page to the light',hint:true,holdMs:TITLE_HOLD_MS,onHold:()=>{
       const p=c.panel('titlepage');
       const overlay=document.createElement('div'); overlay.style.cssText='position:absolute;inset:0;background:rgba(255,255,230,.8);z-index:5;mix-blend-mode:screen;'; p.el.appendChild(overlay);
       const eye=document.createElement('div'); eye.style.cssText='position:absolute;left:230px;top:390px;width:400px;height:250px;opacity:.35;z-index:6;'; eye.innerHTML=FZ.util.sanitizeSvg(eyeCloseup(400,250,{hollow:false})); p.el.appendChild(eye);
       if(c.clue('hidden-eye')) c.ui.clueToast('hidden-eye');
       setTimeout(()=>{overlay.style.opacity='0';eye.style.opacity='.12'},1200);
-    },onTap:()=>FZ.audio.sfx.paperRustle()});},
+    },onTap:()=>FZ.audio.sfx.paperRustle(),
+      /* the release under the hold answers the reader. It does not take the rustle away: the tap keeps the small
+         true consequence it always had, and gains the sentence that says what the target wants. */
+      onRelease:(ev,heldMs)=>{const v=titleHoldVerdict(heldMs); if(v) FZ.ui.caption(v);}});},
     {t:'tap'}
   ]});
 
