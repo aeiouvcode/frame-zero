@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iQaGtMwRqQTwiVxqSQ7AR8Sxg+8q+8EsQ9oN/CsO4xQ='; style-src 'sha256-dE037J4gUcatzn6LuXsa43x4xJbKUH4oOp4mVSLolP0='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SdHocqOVDVDWsXPagl4e+m2zObFipc8mZgDeGiAV4u4='; style-src 'sha256-eZ+z3p2auuHQjTJR1N3I+OI8ihieDiSe3XoYppVs2jk='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -302,8 +302,14 @@ body.fz-debug .hotzone { outline: 2px solid rgba(0,120,255,.7); }
 #fz-next-hint {
   position: absolute; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   color: rgba(233,228,214,.5); font-size: 13px; letter-spacing: 3px;
-  animation: hz-breathe 2.6s infinite; pointer-events: none;
+  opacity: 0; pointer-events: none;
 }
+  /* The hint breathes ONLY while a beat is actually waiting for a press. The rule used to carry no opacity and
+     start its animation immediately, so TAP TO CONTINUE was on screen from the first chapter frame and through
+     every beat that was advancing on its own: the affordance told the reader nothing, and the only strategy that
+     worked was pressing constantly. The reveal is a class, not a style attribute, because the pinned style-src
+     refuses inline styles and the old opacity write never landed at all. */
+  #fz-next-hint.on { opacity: 1; animation: hz-breathe 2.6s infinite; }
 
 .ui-right {
   position: absolute; right: 12px; top: calc(48px + env(safe-area-inset-top));
@@ -1858,7 +1864,7 @@ FZ.engine = (function () {
         (function step(now) {
           if (id !== self.tweenId) return res(); // superseded
           let t = (now - t0) / dur;
-          if (Engine.skipAll) t = 1;
+          if (Engine.skipBeat === Engine.beatIdx) t = 1;
           if (t >= 1) { self.snapTo(tx, ty, tz, tr); return res(); }
           const k = e(t);
           self.x = U.lerp(sx, tx, k); self.y = U.lerp(sy, ty, k);
@@ -1970,7 +1976,7 @@ FZ.engine = (function () {
         const bh0 = 60; b.style.top = U.clamp(o.y - bh0 - 34, 12, PAGE_H) + 'px';
         (function tick() {
           if (token !== self.typeToken) return finish(plain);
-          if (Engine.skipAll) return finish(plain);
+          if (Engine.skipBeat === Engine.beatIdx) return finish(plain);
           i++;
           inner.textContent = chars.slice(0, i).join('');
           if (i % 3 === 0) FZ.audio.sfx.tap && FZ.audio.started && null; // (type clicks kept silent by design)
@@ -2167,8 +2173,8 @@ FZ.engine = (function () {
   /* ============ STORY ENGINE ============ */
   const Engine = {
     scenes: {}, order: [], currentScene: null, beatIdx: -1,
-    playing: false, skipAll: false, paused: false, advanceLock: false, playToken: 0,
-    tapResolve: null, sceneAbort: null,
+    playing: false, skipBeat: -999, paused: false, advanceLock: false, playToken: 0,
+    tapResolve: null, waitResolve: null, sceneAbort: null,
 
     register(scene) { this.scenes[scene.id] = scene; this.order.push(scene.id); },
 
@@ -2217,14 +2223,27 @@ FZ.engine = (function () {
         dwell = Math.max(dwell, Math.min(chars * k, 4500));
       }
       return new Promise(res => {
-        const t0 = performance.now();
+        let t0 = performance.now();
+        this.waitResolve = res;
         const iv = setInterval(() => {
-          if (this.skipAll || performance.now() - t0 >= dwell) { clearInterval(iv); res(); }
+          // A hidden tab must not read the story to an empty room: time spent hidden does not count toward the
+          // dwell, so a reader who comes back finds the page they left rather than three beats further on.
+          if (document.hidden) { t0 = performance.now(); return; }
+          const pressed = this.skipBeat === this.beatIdx;
+          if (pressed || performance.now() - t0 >= dwell) {
+            clearInterval(iv);
+            if (this.waitResolve === res) this.waitResolve = null;
+            if (pressed) this.skipBeat = -999; // one press ends one wait, never two
+            res();
+          }
         }, 40);
       });
     },
 
     waitTap() {
+      // A press that landed between the previous tap and this one has already asked to advance. Without this the
+      // intent sat in a gap with nothing to read it, which is the dead beat a reader hits at the end of a scene.
+      if (this.skipBeat === this.beatIdx) { this.skipBeat = -999; return Promise.resolve(); }
       return new Promise(res => { this.tapResolve = res; FZ.ui.showNextHint(true); })
         .then(() => { FZ.ui.showNextHint(false); });
     },
@@ -2232,10 +2251,30 @@ FZ.engine = (function () {
     advance() {
       if (this.paused) return;
       FZ.audio.start();
+      const sceneAt = this.currentScene && this.currentScene.id, beatAt = this.beatIdx;
       if (this.tapResolve) { const r = this.tapResolve; this.tapResolve = null; r(); return; }
-      // otherwise: skip current timed beat
-      this.skipAll = true;
-      setTimeout(() => { this.skipAll = false; }, 60);
+      // A press must reach the next beat whatever the engine is doing at that moment. skipAll used to be a
+      // boolean cleared after 60 ms, which is shorter than the gap between a panel animation and the wait that
+      // follows it, so a press landing in that gap expired before any wait could read it and the beat ran its
+      // full dwell anyway: the press was inert. The intent is now bound to the beat it was pressed in, so it
+      // survives that gap and dies the moment the story moves on, and a wait already running is ended now.
+      this.skipBeat = this.beatIdx;
+      if (this.waitResolve) { const w = this.waitResolve; this.waitResolve = null; w(); }
+      this.acknowledge(sceneAt, beatAt);
+    },
+
+    /* A press that cannot move the story says so instead of being silent. If the beat has not changed 420 ms
+       after the press, the NEXT control pulses. Element.animate, not a rule in the sheet: the sheet is pinned by
+       hash, so a new rule there would blank the page. */
+    acknowledge(sceneAt, beatAt) {
+      setTimeout(() => {
+        const moved = (this.currentScene && this.currentScene.id) !== sceneAt || this.beatIdx !== beatAt;
+        const el = document.getElementById('fz-next');
+        if (moved || !el || !el.animate) return;
+        el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1)' }],
+          { duration: 240, easing: 'ease-out' });
+        U.bus.emit('debug:nudge', { scene: sceneAt, beat: beatAt });
+      }, 420);
     },
 
     async playScene(id, opts) {
@@ -2246,7 +2285,7 @@ FZ.engine = (function () {
       const abort = { aborted: false };
       this.sceneAbort = abort;
       const token = ++this.playToken;
-      this.currentScene = scene; this.beatIdx = -1;
+      this.currentScene = scene; this.beatIdx = -1; this.skipBeat = -999; this.lastBeatTap = false;
       this.playing = true;
       Dialogue.clearAll();
       Interact.clear();
@@ -2264,6 +2303,7 @@ FZ.engine = (function () {
           for (let i = 0; i < scene.beats.length; i++) {
             if (abort.aborted || token !== this.playToken) return;
             this.beatIdx = i;
+            this.lastBeatTap = !!(scene.beats[i] && scene.beats[i].t === 'tap');
             U.bus.emit('debug:beat', { scene: id, beat: i });
             await this.runBeat(scene.beats[i], ctx);
           }
@@ -2271,6 +2311,10 @@ FZ.engine = (function () {
         if (abort.aborted || token !== this.playToken) return;
         if (scene.autoNext) {
           this.goto(scene.next);
+        } else if (this.lastBeatTap) {
+          // the scene already ended on a beat whose whole job was to wait for the reader: asking for a second
+          // press here is the double gate that made a press look dead at the end of every scene.
+          this.goto(typeof scene.next === 'function' ? scene.next(ctx) : scene.next);
         } else {
           await this.waitTap();
           if (abort.aborted || token !== this.playToken) return;
@@ -2666,12 +2710,18 @@ FZ.ui = (function () {
     }
   }
   window.addEventListener('resize', () => fitChapterLabel());
+  let progAnim = null;
   function setProgress(f) {
-    U.$('#fz-progress-fill').style.width = Math.round(f * 100) + '%';
+    const el = U.$('#fz-progress-fill');
+    if (!el) return;
+    const w = Math.round(f * 100) + '%';
+    if (!el.animate) { return; }
+    if (progAnim) progAnim.cancel();
+    progAnim = el.animate([{ width: w }], { duration: 1, fill: 'forwards' });
   }
   function showNextHint(on) {
     const h = U.$('#fz-next-hint');
-    if (h) h.style.opacity = on ? '1' : '0';
+    if (h) h.classList.toggle('on', !!on);
   }
   function refreshSoundIcon() {
     U.$('#fz-sound').classList.toggle('off', !FZ.engine.Settings.values.sound);
