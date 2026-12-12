@@ -2101,28 +2101,48 @@ FZ.engine = (function () {
     layer: null, zones: [],
     init(layer) { this.layer = layer; },
     clear() { if (this.layer) this.layer.innerHTML = ''; this.zones = []; },
-    /* o: {id,x,y,w,h, hint, holdMs, onTap, onHold, cursor} */
+    /* o: {id,x,y,w,h, hint, holdMs, onTap, onHold, onRelease, cursor} - onHold(ev,heldMs) fires during the
+       hold; onRelease(ev,heldMs) fires on every release with the measured duration */
     add(o) {
       const z = U.el('div', 'hotzone' + (o.hint ? ' hint' : ''), this.layer, { role: 'button', 'aria-label': o.aria || o.id || 'interactive area', tabindex: '0' });
       z.style.left = o.x + 'px'; z.style.top = o.y + 'px';
       z.style.width = o.w + 'px'; z.style.height = o.h + 'px';
       z.style.cursor = o.cursor || 'pointer';
       U.el('div', 'hz-ring', z);
-      let holdTimer = null, held = false;
+      /* THE PRESS HAS A DURATION, AND EVERY CONSUMER GETS IT. Until now the hold was a dwell timer that set a
+         boolean: onHold fired once at holdMs and the release was not timed at all, so nothing about the press
+         could be graded - a 320 ms press and an 880 ms press were the same event, and a release before the timer
+         was a tap that carried no duration either. That is why this build could not answer a short press: the
+         input model never knew how short. The timer still fires onHold DURING the hold, at the same moment as
+         before, because that is the interaction this build already has; what is added is the measurement.
+         nowMs() prefers performance.now so a background tab's throttled timers do not distort the reading.
+         The keyboard path still produces a tap only: a key hold is not a duration this model can read, and
+         pretending otherwise would grade a press nobody made. */
+      let holdTimer = null, held = false, downAt = 0;
+      const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
       const start = (ev) => {
+        downAt = nowMs();
         if (o.holdMs) {
           held = false;
-          holdTimer = setTimeout(() => { held = true; o.onHold && o.onHold(ev); }, o.holdMs);
+          holdTimer = setTimeout(() => {
+            held = true;
+            o.onHold && o.onHold(ev, nowMs() - downAt);
+          }, o.holdMs);
         }
       };
       const end = (ev) => {
         if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        const heldMs = downAt ? nowMs() - downAt : 0;
+        downAt = 0;
+        /* the release is reported before the tap is considered, so a zone can grade the press without having to
+           know whether it also wanted the tap */
+        if (o.onRelease) o.onRelease(ev, heldMs);
         if (o.holdMs && held) return;
         if (o.onTap) o.onTap(ev);
       };
       z.addEventListener('pointerdown', start);
       z.addEventListener('pointerup', end);
-      z.addEventListener('pointercancel', () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } });
+      z.addEventListener('pointercancel', () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } downAt = 0; });
       z.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); o.onTap && o.onTap(ev); } });
       this.zones.push(z);
       return z;
