@@ -38,9 +38,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   T('B2 the begin control exists', begin === true, 'no #fz-begin - the page is a shell');
   /* only a real refusal counts: Chrome logs the harmless "frame-ancestors is ignored in a meta tag" notice at
      error level too, and counting that would make this check fail on a page that loads perfectly */
-  /* the class that blanks the page is a REFUSED SCRIPT: the inline style refusal is a different, pre-existing
-     finding (elements built with style.cssText) and it does not stop the build running, so it is reported and not
-     asserted here. Keeping the assertion narrow is what makes it about the failure that actually happened. */
+  /* THE NARROWING IS TEMPORARY AND IS NOT AN ACCEPTED STATE. A refused script is the class that blanks the page;
+     a refused inline style is a style that DID NOT APPLY, so the element renders unstyled, and it is a live defect
+     on the public page until it is named and fixed. When it is, delete this narrowing and assert zero refusals of
+     both kinds. Do not read the note below as permission. */
   const csp = errors.filter(e => /violates the following Content Security Policy directive/i.test(e) && /script-src/i.test(e));
   const styleCsp = errors.filter(e => /violates the following Content Security Policy directive/i.test(e) && /style-src/i.test(e));
   T('B3 the page\'s script is not refused by its own CSP', csp.length === 0, csp.slice(0, 1).join(' | ').slice(0, 160));
