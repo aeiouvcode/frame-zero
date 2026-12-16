@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LB2t6AvUJkNkHfGRfPK/PplN0U79AzdhiWO3kfsFcZU='; style-src 'sha256-/u8u0q9SZ2oJhNTxpduqWxwVdA1b9Iahsh9TpqJ8SrM='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kRfwFZ1z0cRU1y1tFwjzDm+kRBT9rJotmdbDJKAoYdY='; style-src 'sha256-KWQyhzm2VbtjZo+hLmroL8ibei74wcZBjLU/Ieyx0MM='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -52,7 +52,11 @@ body {
 
 /* ---------- STAGE / CAMERA ---------- */
 #fz-viewport {
-  position: relative; width: 100%; height: 100%;
+  /* THE PAGE AREA ENDS WHERE THE BOTTOM BAR BEGINS. It used to run the full height with the bar drawn over it, so on a
+     beat whose camera is zoomed the paper reached under the bar: measured at 390x844 the cream ended at 754 while the bar
+     starts at 776, which left the outline NEXT control drawn on cream and the hint needing its own dark ground. The bar is
+     68 px, so the page gives up exactly that and every beat draws inside a stable box. */
+  position: relative; width: 100%; height: calc(100% - 68px - env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
 }
@@ -264,21 +268,30 @@ body.fz-debug .hotzone { outline: 2px solid rgba(0,120,255,.7); }
 
 .ui-top {
   position: absolute; top: 0; left: 0; right: 0;
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
   color: var(--ui-fg);
   font-size: 14px; letter-spacing: 2px;
   text-shadow: 0 1px 3px #000;
 }
-#fz-chapter-label { opacity: .85; }
-#fz-progress-wrap { display: flex; align-items: center; gap: 10px; }
-#fz-progress-bar { width: 130px; height: 4px; background: rgba(233,228,214,.18); border-radius: 2px; overflow: hidden; }
+/* THE BAND GIVES WAY TO THE FLOOR, NOT THE OTHER WAY ROUND. The full label "CH 1 - THE PAGE THAT WASN'T DRAWN" measures
+   350px in the 16px mono chrome face. With the 96px progress bar beside it the row left 242px, so fitChapterLabel shrank
+   the type to 10.5px to fit - under the fleet floor. The row is now two: the label at 16 on its own line, the progress
+   line under it, and fitChapterLabel's shrink floor is 16 so it can never go under again. */
+#fz-chapter-label { opacity: .85; font-size: 16px; letter-spacing: 1px; white-space: nowrap; max-width: 100%; }
+#fz-progress-wrap { display: flex; align-items: center; gap: 10px; width: 100%; }
+#fz-progress-bar { width: 100%; height: 6px; background: rgba(233,228,214,.18); border-radius: 2px; overflow: hidden; }
 #fz-progress-fill { height: 100%; width: 0%; background: var(--ui-fg); transition: width 400ms ease; }
 
 .ui-bottom {
   position: absolute; left: 0; right: 0; bottom: 0;
   display: flex; justify-content: space-between; align-items: flex-end;
   padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  /* The bar had NO background: it was dark on some beats because dark art happened to be behind it, and cream on the
+     undrawn page, where the outline NEXT control then vanished. With the page area now ending at the bar, the bar owns
+     its own ground and both controls sit on it. */
+  background: var(--ui-bg);
+  border-top: 1px solid rgba(233,228,214,.10);
 }
 .ui-nav { display: flex; gap: 10px; }
 .fz-btn {
@@ -300,9 +313,21 @@ body.fz-debug .hotzone { outline: 2px solid rgba(0,120,255,.7); }
 #fz-next { background: transparent; color: var(--ui-fg); font-weight: normal; opacity: .85; }
 #fz-next:active { opacity: 1; }
 #fz-next-hint {
-  position: absolute; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-  color: rgba(233,228,214,.5); font-size: 13px; letter-spacing: 3px;
+  /* ABOVE THE BAR, NOT IN IT. The hint sat between the back arrow and NEXT, lower than either, so it read as a third
+     control rather than as an instruction about the two beside it. It now sits over the page, just above the bar. */
+  position: absolute; bottom: calc(68px + 10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  /* THE HINT CARRIES ITS OWN GROUND, BECAUSE WHAT IS BEHIND IT IS ART IT CANNOT KNOW. A fixed low-alpha cream was
+     legible on a black panel and invisible on the cream page - 236,231,220 on 242,238,227, a contrast of 1.00:1, exactly
+     where a reader first meets it. Adaptive colour was tried and cannot work here: difference blending on the glyphs
+     measured 255,255,255 on a 242,238,227 page, because #fz-ui is its own group and the blend never sees the page. So the
+     dependence is removed instead of guessed - a dark ground under the words makes the hint legible on cream, on black
+     and on anything the art puts there. Measured on the cream page: glyphs 233,228,214 on a ground of 63,60,55. */
+  color: var(--ui-fg); background: rgba(20,17,13,.74); border-radius: 4px; padding: 5px 12px;
+  font-size: 16px; letter-spacing: 2px; white-space: nowrap;
   opacity: 0; pointer-events: none;
+  /* TAP TO CONTINUE is chrome, not page content: it tells you what the controls do, so it lives with them. In the bar it
+     needs no ground of its own - the bar has one now - and the pill it carried over the cream page is gone. Quieter than
+     NEXT on purpose: instruction first, then navigation. */
 }
   /* The hint breathes ONLY while a beat is actually waiting for a press. The rule used to carry no opacity and
      start its animation immediately, so TAP TO CONTINUE was on screen from the first chapter frame and through
@@ -312,7 +337,7 @@ body.fz-debug .hotzone { outline: 2px solid rgba(0,120,255,.7); }
   #fz-next-hint.on { opacity: 1; animation: hz-breathe 2.6s infinite; }
 
 .ui-right {
-  position: absolute; right: 12px; top: calc(48px + env(safe-area-inset-top));
+  position: absolute; right: 12px; top: calc(60px + env(safe-area-inset-top));
   display: flex; flex-direction: row; gap: 10px;
   opacity: .5; transition: opacity 300ms ease;
 }
@@ -423,6 +448,10 @@ body.motion-reduced #fz-title-art .mote, body.motion-reduced #fz-title-word { an
 #fz-chapter-card .chn { font-family: var(--ui-font); letter-spacing: 8px; font-size: 15px; color: var(--red); margin-bottom: 16px; }
 #fz-chapter-card .cht { font-family: var(--serif-font); font-size: clamp(26px, 7vw, 46px); letter-spacing: 6px; text-align: center; padding: 0 20px; }
 #fz-chapter-card .rule { width: 120px; height: 2px; background: var(--red); margin-top: 26px; }
+/* THE CARD IS THE FIRST SCREEN AFTER BEGIN, AND IT WAS A DEAD ONE: 2.6 s of held title with nothing saying the piece had
+   started or that a press does anything. A press here is not inert - advance() cuts the opening to the beat that asks the
+   reader to act - so the card says so, in the hint's own type and colour, at the floor. */
+#fz-chapter-card .ctap { margin-top: 40px; font-family: var(--ui-font); font-size: 16px; letter-spacing: 2px; color: rgba(233,228,214,.62); }
 
 /* ---------- ENDING SCREEN ---------- */
 #fz-ending-overlay .end-chn { letter-spacing: 8px; font-size: 14px; color: var(--red); margin-bottom: 14px; }
@@ -487,8 +516,13 @@ body.motion-reduced .choice-opt.predrawn::after { animation: none; opacity: .9; 
 .choice-opt.predrawn:hover::after { opacity: .9; }
 
 /* ---------- PAUSE ---------- */
-#fz-pause-veil { position: fixed; inset: 0; z-index: 65; background: rgba(5,4,3,.72); display: none; align-items: center; justify-content: center; color: var(--ui-fg); font-family: var(--ui-font); letter-spacing: 6px; font-size: 18px; }
-#fz-pause-veil.on { display: flex; }
+/* THE VEIL ARRIVES WITH THE MOTION, NOT BEFORE IT. It used to be a display toggle, so it appeared in one frame over a
+   transition that can still be running for 1600 ms - the longest beat transition in the story - which read as a cut.
+   The fade-in is matched to that 1600 ms so the veil and the last motion arrive together; the fade-out is quick, because
+   on resume the reader is waiting on the story rather than on the veil. */
+#fz-pause-veil { position: fixed; inset: 0; z-index: 65; background: rgba(5,4,3,.72); display: flex; opacity: 0; visibility: hidden; pointer-events: none; align-items: center; justify-content: center; color: var(--ui-fg); font-family: var(--ui-font); letter-spacing: 6px; font-size: 18px; transition: opacity 240ms ease, visibility 0s linear 240ms; }
+#fz-pause-veil.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 1600ms linear, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { #fz-pause-veil { transition: opacity 1ms linear, visibility 0s linear 1ms; } #fz-pause-veil.on { transition: opacity 1ms linear, visibility 0s; } }
 
 /* ---------- CH5: UI INFECTION ---------- */
 #fz-ui.infected .ui-top, #fz-ui.infected .ui-bottom { font-family: var(--manga-font); }
@@ -515,7 +549,7 @@ body.fz-debug #fz-debug { display: block; }
   position: fixed; left: 50%; transform: translateX(-50%);
   bottom: calc(120px + env(safe-area-inset-bottom));
   z-index: 55; background: rgba(0,0,0,.78); color: #eee;
-  font-family: var(--ui-font); font-size: 13px; letter-spacing: 1px;
+  font-family: var(--ui-font); font-size: 16px; letter-spacing: 1px;
   padding: 8px 16px; border-radius: 6px; max-width: 88vw; text-align: center;
   opacity: 0; transition: opacity 300ms ease; pointer-events: none;
 }
@@ -533,7 +567,13 @@ body.motion-reduced #fz-next-hint { animation: none; }
 @media (max-width: 560px) {
   .bubble .b-inner { font-size: 26px; padding: 17px 22px; }
   .bubble { max-width: 320px; }
-  #fz-progress-bar { width: 84px; }
+  /* NARRATION IS AUTHORED WITH ITS OWN WIDTH AND WAS BEING CUT BY THIS CAP. A narration line is one authored string with a
+     w in page px; at 24px "SOME STORIES SURVIVE BY BEING REMEMBERED." needs 314 plus 44 of padding, so the 320 cap left the
+     box 38 short and the line was clipped mid-word at its right edge - "SOME STORIES SUR" on a 390 screen. The cap belongs to
+     dialogue bubbles, which are shaped to a balloon; narration hugs its own text instead. */
+  .bubble.narr { max-width: none; width: max-content; }
+  /* the bar is on its own row now: the 84px cap that shared the label's row would leave 274px of the band empty */
+  #fz-progress-bar { width: 100%; }
   .ui-top { font-size: 12px; }
   #fz-choice .choice-prompt { font-size: 13px; letter-spacing: 2.5px; }
   .fz-btn { min-height: 46px; }
@@ -569,7 +609,7 @@ body.motion-reduced #fz-pageturn.turn { animation: none !important; }
   .fz-icon-btn { width: 44px; height: 44px; } /* 44px touch-target floor */
 }
 
-#fz-chapter-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+#fz-chapter-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 </style>
 </head>
 <body>
@@ -1833,17 +1873,66 @@ FZ.engine = (function () {
       window.addEventListener('resize', () => this.fit());
       this.fit();
     },
+    /* the chrome's own bottom edge, measured from the DOM rather than assumed, so a taller header moves the camera too */
+    measureChrome() {
+      let bottom = 0;
+      document.querySelectorAll('#fz-chapter-label, #fz-progress-wrap, #fz-ui .fz-icon-btn, .ui-right, .ui-left').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.bottom > bottom) bottom = r.bottom;
+      });
+      this.hudBottom = bottom;
+    },
     fit() {
-      const vw = window.innerWidth, vh = window.innerHeight;
-      this.base = Math.min(vw / PAGE_W, vh / PAGE_H);
+      /* FIT TO THE BOX THE PAGE IS DRAWN IN, NOT TO THE WINDOW. The viewport gives up the bottom bar's height
+         (#fz-viewport is calc(100% - 68px - safe-area)), but this read window.innerHeight, so wherever HEIGHT was the
+         binding constraint the page was fitted to a box 68 px taller than the one it sits in and overflowed under the
+         bar. At 412x915 width binds and nothing shows; at a short wide window it is the whole bar. */
+      const box = document.getElementById('fz-viewport');
+      const vw = box ? box.clientWidth : window.innerWidth;
+      const vh = box ? box.clientHeight : window.innerHeight;
+      /* THE SHEET NEEDS A DESK. At phone width the page fitted the box exactly, so its edge and its 120 px shadow never
+         landed on anything and the piece read as a full-bleed app rather than as a page. The inset is taken out of the
+         fit, not out of the layout, so the camera still centres the page in the box and the body's ground shows at the
+         edges - 10 CSS px, which at DPR 2 is 20 device px: enough for the edge and the shadow to read, small enough that
+         it does not eat the artwork. */
+      const INSET = 10;
+      this.base = Math.min((vw - INSET * 2) / PAGE_W, (vh - INSET * 2) / PAGE_H);
+      this.measureChrome();
       this.apply();
     },
     apply() {
       if (!this.el) return;
       const s = this.base * this.z;
       // camera element is flex-centered; translate in screen px so point (x,y) lands on element center
+      let ty = (PAGE_H / 2 - this.y) * s;
+      /* THE CHROME IS A CONSTRAINT ON THE CAMERA, NOT A BOX LAID OVER IT. On a zoomed beat the camera rect used to run
+         under the header and the icon row, so the HUD covered artwork. The camera's rendered top is pulled down to the
+         chrome's bottom edge (plus a gap) whenever it would cross it; on a whole-page beat this costs nothing because the
+         top band is already below the chrome. */
+      const box = document.getElementById('fz-viewport');
+      /* measured lazily: at init the page can be hidden, so every rect is zero and the chrome bottom comes back 0. */
+      if (!this.hudBottom) this.measureChrome();
+      let used = s;
+      if (box && this.hudBottom) {
+        const br = box.getBoundingClientRect();
+        const minTop = this.hudBottom + 8;
+        const top = br.top + br.height / 2 + ty - (PAGE_H / 2) * s;
+        if (top < minTop) {
+          /* TWO WAYS TO CLEAR THE CHROME, and they cost different things. TRANSLATE moves the frame down, keeping its size
+             and losing the top strip of the composition. SCALE shrinks the frame until its top lands below the chrome,
+             keeping the whole intended frame and giving up resolution. The arm is a flag so both can be measured on the
+             same beats rather than argued about. */
+          if (window.__CAMARM === 'scale') {
+            const centre = br.top + br.height / 2;
+            const sMax = (centre - minTop) / Math.max(1, this.y);
+            if (sMax > 0 && sMax < s) used = sMax;
+          } else {
+            ty += minTop - top;
+          }
+        }
+      }
       this.el.style.transform =
-        `translate(${(PAGE_W / 2 - this.x) * s}px, ${(PAGE_H / 2 - this.y) * s}px) rotate(${this.r}deg) scale(${s})`;
+        `translate(${(PAGE_W / 2 - this.x) * used}px, ${(used === s ? ty : (PAGE_H / 2 - this.y) * used)}px) rotate(${this.r}deg) scale(${used})`;
     },
     snapTo(x, y, z, r) {
       this.tweenId++;
@@ -1943,6 +2032,39 @@ FZ.engine = (function () {
   };
 
   /* ============ DIALOGUE ============ */
+  /* A CAPTION MAY NOT LAND ON THE BOTTOM EDGE OF THE PAGE. The undrawn beat puts its caption at the floor of the page
+     area - measured at y 728-770 on one of the two landings - where it crowds the hint and reads as accidental rather
+     than composed. The rule is a screen-space floor: a caption's bottom may not pass the hint's own resting top less
+     16 px, and if it does the caption is lifted by the difference, converted through the camera's scale because a
+     transform on the bubble is applied in page space before the camera. */
+  function settleCaption(b) {
+    const hint = U.$('#fz-next-hint');
+    if (!b || !hint) return;
+    const lift = () => {
+      const hr = hint.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      if (!hr.height || !r.height) return;
+      const limit = hr.top - 16;
+      if (r.bottom <= limit) return;
+      let scale = 1;
+      try {
+        const cam = U.$('#fz-camera');
+        const tf = cam ? getComputedStyle(cam).transform : 'none';
+        if (tf && tf !== 'none') { const m = new DOMMatrix(tf); if (m.a) scale = Math.abs(m.a); }
+      } catch (e) { scale = 1; }   // a transform of 'none' throws in DOMMatrix, and that must not stop a beat
+      const px = Math.round((r.bottom - limit) / (scale || 1));
+      if (px > 0) {
+        b.animate([{ transform: 'translateY(-' + px + 'px)' }], { duration: 1, fill: 'forwards' });
+        // the hint was placed against the caption's OLD position; now that the caption has moved, place it again, or the
+        // dodge it did for the old position can end up under the new one.
+        const hintEl = U.$('#fz-next-hint');
+        if (hintEl && hintEl.classList.contains('on') && FZ.ui && FZ.ui.showNextHint) FZ.ui.showNextHint(true);
+      }
+    };
+    try { lift(); } catch (e) { /* never let a layout rule stop the story */ }
+    setTimeout(() => { try { lift(); } catch (e) {} }, 320);   // the camera may still be moving when the bubble is placed
+  }
+
   const Dialogue = {
     layer: null, current: [], typeToken: 0,
     init(layer) { this.layer = layer; },
@@ -1978,6 +2100,7 @@ FZ.engine = (function () {
           // measure + place above anchor
           const bh = b.offsetHeight || 100;
           b.style.top = U.clamp(o.y - bh - 34, 12, PAGE_H - bh - 12) + 'px';
+          settleCaption(b);
           res(b);
         };
         if (Settings.values.motion === 'reduced' || !plain) return finish(plain || '');
@@ -2149,7 +2272,12 @@ FZ.engine = (function () {
          nowMs() prefers performance.now so a background tab's throttled timers do not distort the reading.
          The keyboard path still produces a tap only: a key hold is not a duration this model can read, and
          pretending otherwise would grade a press nobody made. */
-      let holdTimer = null, held = false, downAt = 0;
+      /* A CONSUMED ZONE STOPS SWALLOWING. Every zone in this build has a short-press handler and none of them removes
+         itself, so a zone the reader has already used keeps eating the taps that were meant to advance the story - which
+         is the "first tap does nothing" complaint. After its discovery has fired once, a tap on the same area goes to the
+         stage instead. The trade-off, stated: a reader cannot re-inspect the same discovery twice within one visit to the
+         scene; the zone comes back when the scene is entered again. */
+      let holdTimer = null, held = false, downAt = 0, consumed = false;
       const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
       const start = (ev) => {
         downAt = nowMs();
@@ -2169,7 +2297,11 @@ FZ.engine = (function () {
            know whether it also wanted the tap */
         if (o.onRelease) o.onRelease(ev, heldMs);
         if (o.holdMs && held) return;
-        if (o.onTap) o.onTap(ev);
+        if (o.onTap) {
+          if (consumed) { try { (typeof Engine !== 'undefined' ? Engine : FZ.engine.Engine).advance(); } catch (e) {} return; }
+          consumed = true;
+          o.onTap(ev);
+        }
       };
       z.addEventListener('pointerdown', start);
       z.addEventListener('pointerup', end);
@@ -2184,7 +2316,7 @@ FZ.engine = (function () {
   /* ============ STORY ENGINE ============ */
   const Engine = {
     scenes: {}, order: [], currentScene: null, beatIdx: -1,
-    playing: false, skipBeat: -999, startBeat: 0, paused: false, advanceLock: false, playToken: 0,
+    playing: false, skipBeat: -999, pendingPress: false, startBeat: 0, paused: false, advanceLock: false, playToken: 0,
     tapResolve: null, waitResolve: null, sceneAbort: null,
 
     register(scene) { this.scenes[scene.id] = scene; this.order.push(scene.id); },
@@ -2235,16 +2367,25 @@ FZ.engine = (function () {
       }
       return new Promise(res => {
         let t0 = performance.now();
+        let pausedAt = null;
         this.waitResolve = res;
         const iv = setInterval(() => {
           // A hidden tab must not read the story to an empty room: time spent hidden does not count toward the
           // dwell, so a reader who comes back finds the page they left rather than three beats further on.
-          if (document.hidden) { t0 = performance.now(); return; }
-          const pressed = this.skipBeat === this.beatIdx;
+          /* PAUSE MUST FREEZE THE WAIT, not merely block input. A hidden tab already worked this way - time spent
+             hidden does not count toward the dwell - and a paused story is the same promise made to a reader who
+             pressed pause: the page they come back to is the page they left. Before this line pause stopped taps and
+             left every wait running, so the story walked on behind the veil. */
+          /* A PAUSED TICK SHIFTS THE CLOCK BY THE TIME SPENT PAUSED, it does not reset it. Resetting t0 here made a
+             pause RESTART the dwell, so unpausing held the page for a whole extra dwell - measured at 2360 ms for a
+             1656 ms dwell. The remainder is what a reader expects to come back to. */
+          if (document.hidden || this.paused) { if (pausedAt === null) pausedAt = performance.now(); return; }
+          if (pausedAt !== null) { t0 += performance.now() - pausedAt; pausedAt = null; }
+          const pressed = this.skipBeat === this.beatIdx || this.pendingPress === true;
           if (pressed || performance.now() - t0 >= dwell) {
             clearInterval(iv);
             if (this.waitResolve === res) this.waitResolve = null;
-            if (pressed) this.skipBeat = -999; // one press ends one wait, never two
+            if (pressed) { this.skipBeat = -999; this.pendingPress = false; } // one press ends one wait, never two
             res();
           }
         }, 40);
@@ -2254,7 +2395,7 @@ FZ.engine = (function () {
     waitTap() {
       // A press that landed between the previous tap and this one has already asked to advance. Without this the
       // intent sat in a gap with nothing to read it, which is the dead beat a reader hits at the end of a scene.
-      if (this.skipBeat === this.beatIdx) { this.skipBeat = -999; return Promise.resolve(); }
+      if (this.skipBeat === this.beatIdx || this.pendingPress === true) { this.skipBeat = -999; this.pendingPress = false; return Promise.resolve(); }
       return new Promise(res => { this.tapResolve = res; FZ.ui.showNextHint(true); })
         .then(() => { FZ.ui.showNextHint(false); });
     },
@@ -2272,7 +2413,11 @@ FZ.engine = (function () {
       if (sid === 'ch1_s1' || sid === 'ch1_s2') {
         const target = this.scenes['ch1_s3'];
         this.startBeat = (target && typeof target.askAt === 'number') ? Math.max(0, target.askAt - 1) : 0;
+        // the card promised that a press continues, so a press takes the card with it instead of leaving it up for the
+        // remaining 2.6 s over the scene the reader asked for
+        document.getElementById('fz-chapter-card').classList.remove('on');
         this.skipBeat = -999;
+        this.pendingPress = false;
         this.goto('ch1_s3');
         return;
       }
@@ -2283,6 +2428,11 @@ FZ.engine = (function () {
       // full dwell anyway: the press was inert. The intent is now bound to the beat it was pressed in, so it
       // survives that gap and dies the moment the story moves on, and a wait already running is ended now.
       this.skipBeat = this.beatIdx;
+      // ...and it must survive the next beat boundary. A press that lands in a beat with no wait or tap of its own
+      // used to die there: skipBeat named that beat, the runner moved on, and the wait in the following beat never
+      // saw it. The intent is carried until something can act on it, so a press in the gap before a caption reaches
+      // the caption's dwell instead of being swallowed by the boundary. Cleared the moment a wait or tap consumes it.
+      this.pendingPress = true;
       if (this.waitResolve) { const w = this.waitResolve; this.waitResolve = null; w(); }
       this.acknowledge(sceneAt, beatAt);
     },
@@ -2309,7 +2459,7 @@ FZ.engine = (function () {
       const abort = { aborted: false };
       this.sceneAbort = abort;
       const token = ++this.playToken;
-      this.currentScene = scene; this.beatIdx = -1; this.skipBeat = -999; this.lastBeatTap = false;
+      this.currentScene = scene; this.beatIdx = -1; this.skipBeat = -999; this.pendingPress = false; this.lastBeatTap = false;
       this.playing = true;
       Dialogue.clearAll();
       Interact.clear();
@@ -2328,6 +2478,14 @@ FZ.engine = (function () {
           this.startBeat = 0;
           for (let i = from; i < scene.beats.length; i++) {
             if (abort.aborted || token !== this.playToken) return;
+            /* THE LOOP HOLDS AT THE BEAT BOUNDARY WHILE PAUSED. LIMITATION, written down rather than implied: a beat
+               already in flight when pause is pressed finishes its own transition (an animation cannot be frozen
+               mid-frame without losing its end state), so pause takes effect at the NEXT beat boundary. What is
+               guaranteed is that no NEW beat starts and no wait's dwell advances while paused. */
+            while (this.paused) {
+              await new Promise(r => setTimeout(r, 40));
+              if (abort.aborted || token !== this.playToken) return;
+            }
             this.beatIdx = i;
             this.lastBeatTap = !!(scene.beats[i] && scene.beats[i].t === 'tap');
             U.bus.emit('debug:beat', { scene: id, beat: i });
@@ -2526,7 +2684,7 @@ FZ.ui = (function () {
     root.insertAdjacentHTML('beforeend', `
       <div id="fz-pause-veil">PAUSED</div>
       <div id="fz-caption-line" role="status" aria-live="polite"></div>
-      <div id="fz-chapter-card"><div class="chn"></div><div class="cht"></div><div class="rule"></div></div>
+      <div id="fz-chapter-card"><div class="chn"></div><div class="cht"></div><div class="rule"></div><div class="ctap">TAP TO CONTINUE</div></div>
       <div id="fz-choice"><div class="choice-prompt"></div><div class="choice-list"></div></div>
       <div id="fz-debug"></div>`);
 
@@ -2729,13 +2887,14 @@ FZ.ui = (function () {
     if (!cl || !cl.dataset.full) return;
     cl.style.fontSize = '';
     cl.textContent = cl.dataset.full;
-    let fs = parseFloat(getComputedStyle(cl).fontSize) || 14;
-    while (cl.scrollWidth > cl.clientWidth && fs > 9) {
+    let fs = parseFloat(getComputedStyle(cl).fontSize) || 16;
+    // the floor is the floor: a label that cannot fit at 16 ellipsizes rather than shrinking under it
+    while (cl.scrollWidth > cl.clientWidth && fs > 16) {
       fs -= 0.5;
       cl.style.fontSize = fs + 'px';
     }
   }
-  window.addEventListener('resize', () => fitChapterLabel());
+  window.addEventListener('resize', () => { fitChapterLabel(); placeCaption(); });
   let progAnim = null;
   function setProgress(f) {
     const el = U.$('#fz-progress-fill');
@@ -2745,9 +2904,63 @@ FZ.ui = (function () {
     if (progAnim) progAnim.cancel();
     progAnim = el.animate([{ width: w }], { duration: 1, fill: 'forwards' });
   }
+  /* THE HINT AND THE CAPTION MUST NEVER SHARE SPACE. The hint sits at a fixed height in the viewport and a dialogue
+     box sits wherever its beat puts it in the page, transformed by the camera - so on a beat whose caption lands low,
+     TAP TO CONTINUE is drawn across the caption, which is already the smallest type in the piece. Measured on the
+     landing beat at 390x844: the hint occupies y 753-768 and the caption "THE INK WAS STILL WET." sits at y 543-581,
+     clear; a landing whose caption sits lower collides, which is why it looked intermittent.
+     The hint moves rather than the caption, because the caption's position is the author's and the hint's is ours.
+     A style attribute would be refused by the pinned style-src, so the shift is applied through the animation object. */
+  let hintShiftAnim = null;
+  function placeNextHint() {
+    const h = U.$('#fz-next-hint');
+    if (!h) return;
+    if (hintShiftAnim) { hintShiftAnim.cancel(); hintShiftAnim = null; }
+    const base = h.getBoundingClientRect();
+    if (!base.height) return;
+    const baseTop = base.top;            // where the sheet puts it, with no shift applied
+    let clearTop = baseTop;              // the highest thing the hint has to sit above
+    let collided = false;
+    // Anything the reader can READ that would sit under the hint counts, not just a dialogue bubble: the chapter card,
+    // the caption line and any other visible text in the viewport. The first version looked only at #fz-dialogue and
+    // missed the case the critic actually saw.
+    document.querySelectorAll('#fz-viewport *, #fz-caption-line, #fz-ui *').forEach((el) => {
+      if (el === h || el.contains(h) || h.contains(el)) return;   // the hint cannot collide with itself
+      if (!el.textContent || !el.textContent.trim()) return;
+      // leaf text only: a container's textContent includes its children's, and counting containers pushed the hint to
+      // the top of the screen on a landing that had no collision at all.
+      for (let i = 0; i < el.children.length; i++) {
+        if (el.children[i].textContent && el.children[i].textContent.trim()) return;
+      }
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.opacity) < 0.05 || cs.visibility === 'hidden') return;
+      const r = el.getBoundingClientRect();
+      if (!r.height || r.width < 4) return;
+      // only something that would actually sit under the hint box counts - an element below it or off to the side is
+      // not in the way, and treating everything in the bottom bar as a collider moved the hint off its position on a
+      // landing that had no collision at all.
+      const xOverlap = Math.min(base.right, r.right) - Math.max(base.left, r.left) > 0;
+      const yOverlap = Math.min(base.bottom, r.bottom) - Math.max(base.top, r.top) > -4;
+      if (xOverlap && yOverlap) { clearTop = Math.min(clearTop, r.top); collided = true; }
+    });
+    // sit just above the highest thing in the way, and never travel further than a third of the screen: a hint that
+    // jumps to the top of the page to dodge a caption is a different defect from the one being fixed.
+    // nothing in the way means nothing to do. Without this the formula below subtracted the box height from the hint's
+    // own top and shifted it 36 px on a landing with no collision at all - the third time this dodge invented a move.
+    if (!collided) return;
+    const want = Math.max(window.innerHeight * 0.34, clearTop - base.height - 10);   // the whole box must clear, not its top edge
+    const shift = Math.max(0, Math.min(Math.round(baseTop - want), Math.round(window.innerHeight * 0.33)));
+    if (shift > 0) {
+      hintShiftAnim = h.animate([{ transform: 'translateX(-50%) translateY(-' + shift + 'px)' }],
+        { duration: 1, fill: 'forwards' });
+    }
+  }
   function showNextHint(on) {
     const h = U.$('#fz-next-hint');
-    if (h) h.classList.toggle('on', !!on);
+    if (!h) return;
+    h.classList.toggle('on', !!on);
+    if (on) { placeNextHint(); setTimeout(placeNextHint, 160); }
+    else if (hintShiftAnim) { hintShiftAnim.cancel(); hintShiftAnim = null; }
   }
   function refreshSoundIcon() {
     U.$('#fz-sound').classList.toggle('off', !FZ.engine.Settings.values.sound);
@@ -2755,11 +2968,24 @@ FZ.ui = (function () {
   function refreshClueCount() {
     U.$('#fz-clue-count').textContent = FZ.engine.Save.clueCount();
   }
+  /* THE CHIP BELONGS INSIDE THE PAGE, NOT AT A FIXED HEIGHT ABOVE THE VIEWPORT BOTTOM. Measured at beat 27 on 390x844 the
+     plaque sat at [98,678,195,46] while the page's own bottom edge was y 700, so 24 of its 46 px hung past the page and its
+     last line was cut in half. A fixed offset cannot be right at 320, 390 and 412 at once - the page is inset differently at
+     each - so the chip is anchored to the page's bottom edge and recomputed when it is shown and when the viewport changes. */
+  function placeCaption() {
+    const c = U.$('#fz-caption-line');
+    const pg = document.getElementById('fz-page');
+    if (!c || !pg) return;
+    const r = pg.getBoundingClientRect();
+    if (!r.height) return;
+    c.style.bottom = Math.max(8, Math.round(window.innerHeight - r.bottom) + 8) + 'px';
+  }
   function caption(text) {
     if (!FZ.engine.Settings.values.captions || !text) return;
     const c = U.$('#fz-caption-line');
     c.textContent = text;
     c.classList.add('on');
+    placeCaption();
     clearTimeout(c._t);
     c._t = setTimeout(() => c.classList.remove('on'), 3200);
   }
@@ -3061,8 +3287,12 @@ FZ.ui = (function () {
     beats:[
       {t:'title', chn:'CHAPTER 01', text:CH, holdMs:2600},
       c=>{ c.addPanel({id:'wide',x:52,y:90,w:896,h:540,art:B.archiveRoom(896,540,{seed:10,flicker:true}),aria:'Mika alone in a rain-soaked archive'}); },
-      {t:'fx',name:'blackout',on:false,slow:true},
+      /* THE ART IS UP BEFORE THE LIGHT COMES UP. In this order the panel faded in under a full blackout and the
+         blackout then lifted for 1400 ms over an empty stage, so the first screen after the card was a featureless dark
+         field for about 1.4 s with nothing on it. Swapping the two beats keeps the opening the same length and makes the
+         lift reveal a composed image. */
       {t:'show',panel:'wide',anim:'fade',dur:900},
+      {t:'fx',name:'blackout',on:false,slow:true},
       {t:'amb',name:'rainHum'}, {t:'particles',mode:'dust'},
       {t:'cam',x:500,y:360,z:1.12,dur:1200,ease:'out'},
       {t:'narr',text:'SOME STORIES SURVIVE BY BEING REMEMBERED.',x:500,y:1040,w:660},
