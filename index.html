@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kRfwFZ1z0cRU1y1tFwjzDm+kRBT9rJotmdbDJKAoYdY='; style-src 'sha256-KWQyhzm2VbtjZo+hLmroL8ibei74wcZBjLU/Ieyx0MM='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nJytRp/xmhj3uZDTpMMcxOdRFGwxlmyqEUQuxmJOHMM='; style-src 'sha256-3ur8DI6TLbTx7lvJEZLBxzFJCnJZXyWr7llpXFcU03k='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -562,6 +562,15 @@ body.motion-reduced .eyes-blink, body.motion-reduced .fx-pulse-red,
 body.motion-reduced .fx-breach { animation: none !important; }
 body.motion-reduced .panel[class*="anim-"] { animation-duration: 1ms !important; }
 body.motion-reduced #fz-next-hint { animation: none; }
+
+/* wide screens: the chrome sits with the page, not with the window */
+@media (min-width: 700px) {
+  .ui-top, .ui-bottom {
+    left: 50%; right: auto; transform: translateX(-50%);
+    width: min(100%, calc(var(--fz-col, 100%) + 32px));
+  }
+  .ui-right { right: calc((100% - var(--fz-col, 100%)) / 2 + 12px); }
+}
 
 /* small screens */
 @media (max-width: 560px) {
@@ -1896,13 +1905,25 @@ FZ.engine = (function () {
          edges - 10 CSS px, which at DPR 2 is 20 device px: enough for the edge and the shadow to read, small enough that
          it does not eat the artwork. */
       const INSET = 10;
-      this.base = Math.min((vw - INSET * 2) / PAGE_W, (vh - INSET * 2) / PAGE_H);
+      /* THE PAGE IS CAPPED TO THE ROOM BELOW THE CHROME, NOT TO THE BOX. The box is the right width but it does not know
+         about the header: at 1440x900 the page fitted the box at 564x846 and the camera's chrome-clear rule then pushed it
+         down to top 114, so its bottom edge landed at 960 on a 900 window - 60 px of the page below the glass, unreachable,
+         because nothing scrolls it. The budget is now the box's bottom minus the chrome's bottom, so the height that binds
+         is the height a reader can actually see. On the phone the width binds and this changes nothing. */
       this.measureChrome();
+      const br0 = box ? box.getBoundingClientRect() : { top: 0, bottom: vh };
+      const roomTop = Math.max(br0.top, this.hudBottom || br0.top);
+      const room = Math.max(160, br0.bottom - roomTop - INSET);
+      this.base = Math.min((vw - INSET * 2) / PAGE_W, room / PAGE_H);
       this.apply();
     },
     apply() {
       if (!this.el) return;
       const s = this.base * this.z;
+      /* THE CHROME'S COLUMN. On a 1440 window the page is a portrait column with black either side, and a header and bar
+         that stretch the full 1440 turn it into a page inside a website frame. The page's own width is published here and
+         the wide-screen block in the sheet caps the bands to it. Phones are untouched: the block starts at 700px. */
+      try { document.documentElement.style.setProperty('--fz-col', Math.round(PAGE_W * this.base) + 'px'); } catch (e) {}
       // camera element is flex-centered; translate in screen px so point (x,y) lands on element center
       let ty = (PAGE_H / 2 - this.y) * s;
       /* THE CHROME IS A CONSTRAINT ON THE CAMERA, NOT A BOX LAID OVER IT. On a zoomed beat the camera rect used to run
@@ -1933,6 +1954,10 @@ FZ.engine = (function () {
       }
       this.el.style.transform =
         `translate(${(PAGE_W / 2 - this.x) * used}px, ${(used === s ? ty : (PAGE_H / 2 - this.y) * used)}px) rotate(${this.r}deg) scale(${used})`;
+      /* THE CHIP FOLLOWS THE PAGE. It is anchored to the page's bottom edge, so it has to be re-placed whenever the camera
+         moves the page - otherwise it is placed once against a rect that the next fit or zoom invalidates, which is exactly
+         how it ended up 28 px below the page on a 1440 window while being right on every phone. */
+      try { if (window.FZ && FZ.ui && FZ.ui.placeCaption) FZ.ui.placeCaption(); } catch (e) {}
     },
     snapTo(x, y, z, r) {
       this.tweenId++;
@@ -3207,7 +3232,7 @@ FZ.ui = (function () {
   };
 
   return {
-    build, showTitle, setChapterLabel, setProgress, showNextHint, caption, clueToast,
+    build, showTitle, setChapterLabel, setProgress, showNextHint, caption, clueToast, placeCaption,
     chapterCard, showChoice, showEndCard, closeOverlays, openSettings, openChapters, openClues,
     infect, hideChrome, refreshClueCount, refreshSoundIcon, ripple, Debug, CHAPTER_TITLES, CLUE_BOOK
   };
