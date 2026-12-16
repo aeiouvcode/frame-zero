@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nJytRp/xmhj3uZDTpMMcxOdRFGwxlmyqEUQuxmJOHMM='; style-src 'sha256-3ur8DI6TLbTx7lvJEZLBxzFJCnJZXyWr7llpXFcU03k='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BQPrFKn6IUADkqOY7NRk6+Ov56mROtfBoBL6S40NXE4='; style-src 'sha256-3ur8DI6TLbTx7lvJEZLBxzFJCnJZXyWr7llpXFcU03k='; img-src 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="FRAME ZERO - an interactive animated manga. A manga whose pages are not merely depicting reality - they are controlling it.">
 <meta name="theme-color" content="#0b0a08">
@@ -1911,6 +1911,15 @@ FZ.engine = (function () {
          because nothing scrolls it. The budget is now the box's bottom minus the chrome's bottom, so the height that binds
          is the height a reader can actually see. On the phone the width binds and this changes nothing. */
       this.measureChrome();
+      /* A FIT THAT RAN BEFORE THE CHROME EXISTED IS NOT A FIT. measureChrome returns 0 while the UI is still hidden, and the
+         budget then falls back to the whole box - which is how the page came to be 548x822 with its bottom at 936 on a 900
+         window on a cold load at 1440x900, while a load that happened to resize afterwards measured 500x750. The fallback is
+         kept (something has to be drawn before the chrome exists) but it schedules one re-fit for the next frame, when the
+         chrome has rects. */
+      if (!this.hudBottom && !this._refitPending) {
+        this._refitPending = true;
+        requestAnimationFrame(() => { this._refitPending = false; try { this.fit(); } catch (e) {} });
+      }
       const br0 = box ? box.getBoundingClientRect() : { top: 0, bottom: vh };
       const roomTop = Math.max(br0.top, this.hudBottom || br0.top);
       const room = Math.max(160, br0.bottom - roomTop - INSET);
@@ -5035,6 +5044,7 @@ s+=`</g>`;}s+=A.vignette(900,1380,.8);c.addPanel({id:'seven',x:50,y:60,w:900,h:1
     E.Save.load();
     E.Settings.init(E.Save.data.settings);
     FZ.ui.build();
+    try { E.Camera.fit(); } catch (e) {}   // the chrome has rects now: fit to the room it leaves
     FZ.ui.Debug.init();
     FZ.ui.refreshSoundIcon();
 
