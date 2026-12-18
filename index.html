@@ -619,6 +619,16 @@ body.motion-reduced #fz-pageturn.turn { animation: none !important; }
 }
 
 #fz-chapter-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Focus on these buttons painted nothing - measured, zero pixels changed in a collar around the
+   element while the control beside it painted. Two-tone so it holds on any ground: a light inset
+   ring plus a dark outer shadow. The inset half is inside the box, where no viewport edge can clip
+   it, and the dark half beats a pale page the way the light half beats a dark one. */
+button:focus-visible {
+	outline: 2px solid #ffffff;
+	outline-offset: -4px;
+	box-shadow: 0 0 0 2px #000000;
+}
 </style>
 </head>
 <body>
